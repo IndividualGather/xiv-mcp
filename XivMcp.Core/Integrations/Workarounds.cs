@@ -102,7 +102,7 @@ public static class QuestionableWorkarounds
         [PickJob, BackToAcceptedJob, CloseBlockingWindow, AcceptTogether, ConfirmHqTurnIn, SkipMeldedStep, SkipOwnedItemsStep, StopAfterRound];
 }
 
-/// <summary>What XIV MCP does where Satisfier falls short in custom deliveries with player_ranks_up (deliver_custom_delivery and the jobs that run it).</summary>
+/// <summary>What XIV MCP does where Satisfier falls short in custom deliveries (deliver_custom_delivery and the jobs that run it).</summary>
 public static class SatisfierWorkarounds
 {
     // Satisfier turns in everything a request still takes in one go (AutoCommon.TurnIn), and its start IPC takes no count, so XIV MCP
@@ -120,5 +120,13 @@ public static class SatisfierWorkarounds
         "Satisfier clicks through every line of dialogue while it turns in, the start of the client's story too.",
         "0.0.0.50");
 
-    public static IReadOnlyList<Workaround> All { get; } = [StopBeforeRankUp, HandInRankUp];
+    // Satisfier walks with vnavmesh and watches neither for a character that runs into a low obstacle (seen 2026-12-11: Margrat in
+    // Sharlayan Hamlet, against a wooden counter 3 yalms short of the point, for minutes) nor jumps; XIV MCP watches the walk
+    // (WalkUnstick) and jumps.
+    public static readonly Workaround UnstickWalk = new("unstick_walk",
+        "When the character walks without getting closer for 3 seconds (running into a counter or a step), jumps, up to 3 times; after that it stops the delivery and says where the character is stuck.",
+        "Satisfier keeps the character running against the obstacle, and the delivery never ends.",
+        "0.0.0.51");
+
+    public static IReadOnlyList<Workaround> All { get; } = [StopBeforeRankUp, HandInRankUp, UnstickWalk];
 }

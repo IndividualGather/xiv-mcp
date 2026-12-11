@@ -65,6 +65,8 @@ A cutscene after a turn-in (a rank-up, the week's last delivery) is waited out, 
 
 While a delivery runs, Satisfier's window stays open: Satisfier keeps its client data up to date while it is shown.
 
+When Satisfier walks your character into a low obstacle (a counter, a step) and it gets no closer for 3 seconds, XIV MCP jumps, as a player would, up to 3 times at that spot; if it is still stuck, the delivery stops and says where, so the job waits for a retry instead of running in place forever. Each jump is listed in the delivery's steps. `navigate_to` jumps the same way (up to 2 times) before it gives up on a path.
+
 While a delivery runs, **YesAlready** is paused (TextAdvance is not). Its "Custom Deliveries" option turns items in the moment a delivery window loads, even while the window is still hidden behind a client's dialogue, as with Tiisol Ja. The conversation then runs ahead without the window, Satisfier waits for a window that never shows, and anything that touches the hidden window can crash the game. YesAlready resumes as soon as the delivery is done.
 
 ## Watching a rank-up

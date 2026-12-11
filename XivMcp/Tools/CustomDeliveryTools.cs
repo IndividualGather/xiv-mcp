@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using XivMcp.CustomDeliveries;
 using XivMcp.Integrations;
 using XivMcp.Jobs;
+using XivMcp.Maps;
 using XivMcp.Mcp;
 using XivMcp.Util;
 
@@ -61,7 +63,9 @@ internal static class CustomDeliveryTools
                           "before anything is bought, and without 'kind' the next kind is chosen. With 'player_ranks_up' the client's rank-up " +
                           "story is left to the player: the delivery that ranks the client up is handed in without Satisfier, and the tool " +
                           "waits until the player is out of the story: run it as a job step (start_job, or do_custom_deliveries with the " +
-                          "same argument). The result's 'workarounds' names Satisfier's version and where XIV MCP stepped in for it. Requires 'Custom Deliveries' in /xivmcp.",
+                          "same argument). When the character walks into an obstacle and gets no closer for 3 seconds, it jumps (up to 3 " +
+                          "times, each listed in 'steps'), then fails saying where it is stuck. The result's 'workarounds' names Satisfier's " +
+                          "version and where XIV MCP stepped in for it. Requires 'Custom Deliveries' in /xivmcp.",
             InputSchema = """
                 {
                   "type": "object",
@@ -402,6 +406,7 @@ internal static class CustomDeliveryTools
         var lastLeft = c.DeliveriesLeft;
         var progressAt = DateTime.UtcNow;
         var turnIn = new TurnInWatch(TimeSpan.FromSeconds(45));
+        var walk = new WalkWatch();
         DateTime? supplyOpenSince = null;
         DateTime? questionSince = null;
         var window = await Game.Run(SatisfierBridge.KeepWindowOpen).ConfigureAwait(false);
@@ -467,6 +472,7 @@ internal static class CustomDeliveryTools
                     statuses.Add(status);
                     JobManager.Instance?.StepProgress(DeliverTool, status);
                 }
+                await WatchWalk(walk, status, statuses, workarounds, StopAll, ct).ConfigureAwait(false);
                 // Done once the planned deliveries are in. A rank-up brings new requests, which Satisfier would wait for in the
                 // turn-in window without the items: stop it there too. With a rank-up left to the player Satisfier runs to its end,
                 // closing the client's windows itself.
@@ -565,6 +571,62 @@ internal static class CustomDeliveryTools
     }
 
     private const string DeliverTool = "deliver_custom_delivery";
+
+    /// <summary>The walk being watched (<see cref="WalkUnstick"/>) and the last point Satisfier said it moves to.</summary>
+    private sealed class WalkWatch
+    {
+        public readonly WalkUnstick Unstick = new(WalkUnstick.DefaultWindow, WalkUnstick.DefaultMaxJumps);
+        public Vector3? Target;
+    }
+
+    /// <summary>
+    /// Satisfier walks with vnavmesh and keeps running against a low obstacle (a counter) forever: while vnavmesh walks the character
+    /// and it gets no closer (along the path, else to the point Satisfier's status names), jumps; when jumping does not help either,
+    /// stops the delivery and fails, saying where the character is stuck.
+    /// </summary>
+    private static async Task WatchWalk(WalkWatch walk, string status, List<string> statuses, WorkaroundLog workarounds, Func<bool> stopAll,
+                                        CancellationToken ct)
+    {
+        if (status.StartsWith("Moving to", StringComparison.OrdinalIgnoreCase)) walk.Target = WalkUnstick.TargetIn(status) ?? walk.Target;
+        var target = walk.Target;
+        var (walking, at, left) = await Game.Run(() => WalkLook(target)).ConfigureAwait(false);
+        var now = DateTime.UtcNow;
+        switch (walk.Unstick.Observe(walking, left, now))
+        {
+            case WalkStep.Jump when at is { } here:
+                var jumped = await Game.Run(Navigation.Jump).ConfigureAwait(false);
+                var note = WalkUnstick.Jumped(here, walk.Unstick.StuckFor(now), target, walk.Unstick.JumpsHere, walk.Unstick.MaxJumps);
+                if (!jumped) note = note.Replace(": jumped", ": tried to jump (the game did not take it)", StringComparison.Ordinal);
+                statuses.Add(note);
+                JobManager.Instance?.StepProgress(DeliverTool, note);
+                workarounds.Used(SatisfierWorkarounds.UnstickWalk);
+                await Task.Delay(500, ct).ConfigureAwait(false);
+                break;
+            case WalkStep.GiveUp when at is { } here:
+                await Game.Run(() => { stopAll(); Navigation.StopMoving(); return true; }).ConfigureAwait(false);
+                throw new ToolException($"{WalkUnstick.GaveUp(here, walk.Unstick.StuckFor(now), target, walk.Unstick.JumpsHere)} " +
+                                        $"Satisfier was stopped. Its steps: {string.Join(" | ", statuses.TakeLast(5))}");
+        }
+    }
+
+    /// <summary>
+    /// Whether vnavmesh walks the character, where it stands, and how far it still has to go: along vnavmesh's path, else straight to
+    /// the target. Framework thread.
+    /// </summary>
+    private static (bool Walking, Vector3? At, float? Left) WalkLook(Vector3? target)
+    {
+        if (Svc.Objects.LocalPlayer is not { } p || !Navigation.VnavmeshLoaded) return (false, null, null);
+        try
+        {
+            if (!Navigation.PathWalking) return (false, p.Position, null);
+            var left = Navigation.PathLeft(p.Position) ?? (target is { } t ? Vector3.Distance(p.Position, t) : null);
+            return (true, p.Position, left);
+        }
+        catch (ToolException)
+        {
+            return (false, p.Position, null);
+        }
+    }
 
     /// <summary>
     /// The rank-up delivery, its story left to the player: once the deliveries before it are in and its item is in the bags, hands it in

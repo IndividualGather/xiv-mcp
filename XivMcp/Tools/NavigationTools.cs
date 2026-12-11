@@ -369,20 +369,23 @@ internal static partial class NavigationTools
             if (!started) throw new ToolException($"vnavmesh could not start a path to {t.Name}.");
             steps.Add($"vnavmesh: walking to {t.Name} ({t.Distance:0.#} yalms).");
             phase = $"walking to {t.Name}";
-            var approach = new Maps.Approach(TimeSpan.FromSeconds(3));
+            // Out of talk range, a low obstacle (a counter, a step) is jumped first, as a player would; in range, stopping is enough.
+            var unstick = new Maps.WalkUnstick(Maps.WalkUnstick.DefaultWindow, maxJumps: 2);
             while (await Game.Run(() => PathRunning).ConfigureAwait(false))
             {
                 // Running into a wall keeps the path "running" without getting any closer: stop then. Only judge while walking
                 // (computing the path takes a moment before the character moves).
-                if (!await Game.Run(() => PathWalking).ConfigureAwait(false))
+                var walking = await Game.Run(() => PathWalking).ConfigureAwait(false);
+                var (distance, left, at) = await Game.Run(() => (Game.DistanceToPlayer(t.Position) ?? float.MaxValue,
+                    Svc.Objects.LocalPlayer is { } p ? PathLeft(p.Position) : null, Svc.Objects.LocalPlayer?.Position)).ConfigureAwait(false);
+                var now = DateTime.UtcNow;
+                var look = unstick.Observe(walking, left ?? distance, now);
+                if (look == Maps.WalkStep.Jump && distance > TalkRange && at is { } here)
                 {
-                    approach = new Maps.Approach(TimeSpan.FromSeconds(3));
-                    await Task.Delay(250, ct).ConfigureAwait(false);
-                    continue;
+                    await Game.Run(XivMcp.Util.Navigation.Jump).ConfigureAwait(false);
+                    steps.Add(Maps.WalkUnstick.Jumped(here, unstick.StuckFor(now), t.Position, unstick.JumpsHere, unstick.MaxJumps));
                 }
-                var (distance, left) = await Game.Run(() => (Game.DistanceToPlayer(t.Position) ?? float.MaxValue,
-                    Svc.Objects.LocalPlayer is { } p ? PathLeft(p.Position) : null)).ConfigureAwait(false);
-                if (approach.Stalled(left ?? distance, DateTime.UtcNow))
+                else if (look != Maps.WalkStep.Walking)
                 {
                     await Game.Run(() => { StopMoving(); return true; }).ConfigureAwait(false);
                     steps.Add($"vnavmesh: stopped, no longer getting closer ({distance:0.#} yalms away).");

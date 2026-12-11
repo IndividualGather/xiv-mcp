@@ -50,6 +50,18 @@ internal static class Navigation
     public static bool MoveCloseTo(Vector3 target, float range, bool fly = false) =>
         Svc.PluginInterface.GetIpcSubscriber<Vector3, bool, float, bool>("vnavmesh.SimpleMove.PathfindAndMoveCloseTo").InvokeFunc(target, fly, range);
 
+    /// <summary>
+    /// Jumps, as a player would to get over a low obstacle the path runs into (GeneralAction row 2, as AutoDuty and BossMod jump).
+    /// False when the game did not take it (already in the air, casting, in a conversation). Framework thread.
+    /// </summary>
+    public static unsafe bool Jump()
+    {
+        if (Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.Jumping]) return false;
+        return FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance()->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.GeneralAction, JumpAction);
+    }
+
+    private const uint JumpAction = 2; // GeneralAction row "Jump"
+
     public static void StopMoving()
     {
         if (!VnavmeshLoaded) return;
