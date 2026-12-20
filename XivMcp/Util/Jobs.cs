@@ -160,6 +160,20 @@ internal sealed class JobManager : IDisposable, ICache
     }
 
     /// <summary>
+    /// Adds a line to the running job's log, whatever its current step is: for things the step waits on that its own result
+    /// only shows at the end (XIV MCP asking the player to walk or teleport). Does nothing when no job runs.
+    /// </summary>
+    public void RunningStepNote(string text)
+    {
+        lock (sync)
+        {
+            if (runningJobId is not { } id || jobs.FirstOrDefault(j => j.Id == id) is not { Current: { } step } job) return;
+            AddLog(job, $"{step.Id}: {text}");
+            Changed();
+        }
+    }
+
+    /// <summary>
     /// The memory of the running step if it is <paramref name="tool"/> (a copy), or null — also when the tool isn't running as a job
     /// step. Lets a step continue where an earlier run of it stopped instead of starting over. With <paramref name="lend"/> false,
     /// only the step's own memory (a retry or resume of this very step), never one lent by an earlier step.
