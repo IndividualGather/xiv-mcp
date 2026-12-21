@@ -188,7 +188,16 @@ internal static class RetainerUi
     private static unsafe bool OpenStep(int index, string name, bool menuOnly, StepState state)
     {
         var active = ActiveRetainerName;
-        if (active == name && InventoryOpen && RetainerInventoryLoaded) return true;
+        if (!menuOnly && active == name && InventoryOpen && RetainerInventoryLoaded) return true;
+        if (menuOnly && active == name && InventoryOpen)
+        {
+            // The retainer's inventory hides its menu (after open_retainer or a vendor sale): closing it goes back to the menu.
+            if (state.Throttled) return false;
+            foreach (var addon in InventoryAddons)
+                if (Ready(addon)) Addon(addon)->Close(true);
+            state.Acted();
+            return false;
+        }
         if (menuOnly && (active == name || (active is null && state.LastAction != DateTime.MinValue && !RetainerListOpen)) && Ready("SelectString") && !Ready("Talk")) return true;
         if (active is not null && active != name) throw new ToolException($"Retainer {active} opened instead of {name}; aborting.");
         if (state.Throttled) return false;
