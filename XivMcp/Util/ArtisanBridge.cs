@@ -20,9 +20,14 @@ internal static class ArtisanBridge
     private const string RaphaelSolverType = "Artisan.CraftingLogic.Solvers.RaphaelSolverDefintion";
     private const int RaphaelFlavour = 3;
 
+    private const string Unsupported = "this Artisan version is not supported for Raphael preparation";
+
+    /// <summary>Whether <paramref name="e"/> says this Artisan version lacks a type the Raphael preparation needs.</summary>
+    public static bool IsUnsupported(Exception e) => e is ToolException && e.Message.Contains(Unsupported, StringComparison.Ordinal);
+
     private sealed record Api(Assembly Asm, object Plugin)
     {
-        public Type T(string name) => Asm.GetType(name) ?? throw new ToolException($"Artisan type {name} not found; this Artisan version is not supported for Raphael preparation.");
+        public Type T(string name) => Asm.GetType(name) ?? throw new ToolException($"Artisan type {name} not found; {Unsupported}.");
         public object Config => Field(Plugin, "Config") ?? throw new ToolException("Artisan's configuration is not available.");
     }
 

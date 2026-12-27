@@ -109,7 +109,8 @@ internal static class CraftPlanTools
                 // 2. Raphael: select it per recipe and build the solutions, one at a time.
                 var raphael = new List<object>();
                 var warnings = new List<string>(plan.Warnings);
-                if (useRaphael)
+                var raphaelSupported = useRaphael;
+                if (useRaphael) try
                 {
                     await WaitForArtisan(ct).ConfigureAwait(false);
                     if (!await Game.Run(ArtisanBridge.CliAvailable).ConfigureAwait(false))
@@ -162,6 +163,12 @@ internal static class CraftPlanTools
                             throw new ToolException($"Not starting: the Artisan list '{name}' is ready, but crafting it now would waste the materials. " + string.Join(" ", problems));
                     }
                 }
+                catch (Exception e) when (ArtisanBridge.IsUnsupported(e))
+                {
+                    // The list is written already; only the solutions are missing. Artisan crafts with its usual solver.
+                    raphaelSupported = false;
+                    warnings.Add($"No Raphael solutions: {e.Message} The list is ready; Artisan crafts it with its current solver.");
+                }
 
                 var missing = plan.Materials.Where(m => m.Missing > 0).Select(m => new { item = m.Item, missing = m.Missing }).ToList();
                 var withdraw = plan.Materials.Where(m => m.OnRetainers > 0)
@@ -175,7 +182,7 @@ internal static class CraftPlanTools
                     },
                     batch = new { index = batchIndex, of = totalBatches, extraBagSlots = plan.PeakSlotsNeeded, freeBagSlots = plan.FreeSlots },
                     raphael,
-                    raphaelSettings = useRaphael ? await Game.Run(ArtisanBridge.Settings).ConfigureAwait(false) : null,
+                    raphaelSettings = raphaelSupported ? await Game.Run(ArtisanBridge.Settings).ConfigureAwait(false) : null,
                     withdrawFromRetainers = withdraw.Count > 0 ? withdraw : null,
                     stillMissing = missing.Count > 0 ? missing : null,
                     warnings,
