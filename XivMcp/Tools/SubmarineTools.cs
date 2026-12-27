@@ -112,9 +112,10 @@ internal static class SubmarineTools
                     if (vessel.OnVoyage) throw new ToolException($"{vessel.Name} is out on a voyage until {vessel.Returns:HH:mm}; repair it when it is back.");
                     var log = new List<string>();
                     await OpenVessel(vessel, log, ct).ConfigureAwait(false);
-                    var repaired = await RepairParts(vessel, below, log, ct).ConfigureAwait(false);
+                    var repair = await RepairParts(vessel, below, log, ct).ConfigureAwait(false);
                     await Leave(ct).ConfigureAwait(false);
-                    return new { submersible = vessel.Name, repaired, condition = Condition(vessel), log };
+                    if (repair.Shortage is not null && repair.Repaired.Count == 0) throw new ToolException(repair.Shortage);
+                    return await Game.Run(() => new { submersible = vessel.Name, repaired = repair.Repaired, error = repair.Shortage, condition = Condition(vessel), log }).ConfigureAwait(false);
                 }
                 finally { InventoryActionTools.Gate.Release(); }
             },
@@ -227,7 +228,17 @@ internal static class SubmarineTools
                         await OpenVessel(vessel, log, ct).ConfigureAwait(false);
                         // Finishing the voyage can raise its rank and unlock sectors: check the route against what it has now.
                         var route = points is null ? null : await Game.Run(() => ResolveRoute(points, FindVessel(vessel.Name))).ConfigureAwait(false);
-                        var repaired = repairBelow > 0 ? await RepairParts(vessel, repairBelow, log, ct).ConfigureAwait(false) : [];
+                        var repair = repairBelow > 0 ? await RepairParts(vessel, repairBelow, log, ct).ConfigureAwait(false) : new([], null);
+                        var repaired = repair.Repaired;
+                        if (repair.Shortage is not null)
+                        {
+                            // Not sent: back from its menu to the list, and on with the others.
+                            await Game.Run(() => Pick(QuitVessel)).ConfigureAwait(false);
+                            await Task.Delay(600, ct).ConfigureAwait(false);
+                            lastError = repair.Shortage;
+                            results.Add(new { submersible = vessel.Name, route = (string?)null, repaired, returns = (string?)null, error = repair.Shortage, log });
+                            continue;
+                        }
                         if (route is null) await DeployPrevious(vessel, log, ct).ConfigureAwait(false);
                         else await DeployRoute(route, log, ct).ConfigureAwait(false);
                         var after = await Game.Run(() => FindVessel(vessel.Name)).ConfigureAwait(false);
@@ -554,15 +565,22 @@ internal static class SubmarineTools
         return true;
     }
 
-    /// <summary>Repairs the parts below <paramref name="belowPercent"/> from the vessel's menu, and comes back to it.</summary>
-    private static async Task<List<string>> RepairParts(Vessel vessel, int belowPercent, List<string> log, CancellationToken ct)
+    /// <summary>The parts repaired, and why the rest could not be (too few Magitek Repair Materials), if so.</summary>
+    private sealed record RepairResult(List<string> Repaired, string? Shortage);
+
+    /// <summary>
+    /// Repairs the parts below <paramref name="belowPercent"/> from the vessel's menu, and comes back to it. Too few materials is
+    /// not thrown but returned (<see cref="RepairResult.Shortage"/>), with the vessel's menu open again, so a deploy of several
+    /// submersibles can go on with the others.
+    /// </summary>
+    private static async Task<RepairResult> RepairParts(Vessel vessel, int belowPercent, List<string> log, CancellationToken ct)
     {
         var before = await Game.Run(() => Condition(vessel)).ConfigureAwait(false);
         var slots = VesselRepair.SlotsToRepair(before, belowPercent);
-        if (slots.Count == 0) return [];
+        if (slots.Count == 0) return new([], null);
         if (await Game.Run(() => Items.CountInBags(RepairMaterials)).ConfigureAwait(false) == 0)
-            throw new ToolException($"{vessel.Name} needs repairs ({string.Join(", ", slots.Select(s => $"{Parts[s]} {before[s]}%"))}), but you have no Magitek Repair Materials. " +
-                                    $"Its voyage is finished and its loot collected; to send it without repairs, name it with repair_below 0.");
+            return new([], $"{vessel.Name} needs repairs ({string.Join(", ", slots.Select(s => $"{Parts[s]} {before[s]}%"))}), but you have no Magitek Repair Materials. " +
+                           $"Its voyage is finished and its loot collected; to send it without repairs, name it with repair_below 0.");
 
         await Game.Run(() => Pick(Repair)).ConfigureAwait(false);
         if (!await GameWindows.WaitFor(() => GameWindows.Ready("CompanyCraftSupply"), TimeSpan.FromSeconds(5), ct).ConfigureAwait(false))
@@ -572,7 +590,16 @@ internal static class SubmarineTools
         {
             await Game.Run(() => Fire("CompanyCraftSupply", 3, null, slot, null, null, null)).ConfigureAwait(false);
             if (!await GameWindows.WaitFor(() => GameWindows.Ready("SelectYesno"), TimeSpan.FromSeconds(3), ct).ConfigureAwait(false))
-                throw new ToolException($"The game did not offer to repair the {Parts[slot]} (not enough Magitek Repair Materials?).");
+            {
+                // Too few materials: the game refuses in chat and keeps the repair window open. Close it with its own button, back to
+                // the vessel's menu: escaping out of it instead left the character held by the panel with no window, until a restart.
+                if (!await CloseRepairWindow(ct).ConfigureAwait(false))
+                    throw new ToolException($"The game did not offer to repair the {Parts[slot]} (too few Magitek Repair Materials?), and {vessel.Name}'s menu did not come back.");
+                var have = await Game.Run(() => Items.CountInBags(RepairMaterials)).ConfigureAwait(false);
+                return new(repaired, $"The game did not offer to repair {vessel.Name}'s {Parts[slot]} ({before[slot]}%): {have} Magitek Repair Materials are not enough" +
+                                     (repaired.Count > 0 ? $" (repaired first: {string.Join(", ", repaired)})" : "") +
+                                     ". Craft or buy more, or send it with repair_below 0.");
+            }
             await Game.Run(() => Fire("SelectYesno", 0)).ConfigureAwait(false);
             if (!await GameWindows.WaitFor(() => Condition(vessel)[slot] > before[slot], TimeSpan.FromSeconds(6), ct).ConfigureAwait(false))
                 throw new ToolException($"The {Parts[slot]} was not repaired.");
@@ -580,10 +607,22 @@ internal static class SubmarineTools
             log.Add($"Repaired the {Parts[slot]} ({before[slot]}% → 100%).");
             await Task.Delay(400, ct).ConfigureAwait(false);
         }
-        await Game.Run(() => Fire("CompanyCraftSupply", 5)).ConfigureAwait(false);
-        if (!await GameWindows.WaitFor(() => MenuHas(Repair), TimeSpan.FromSeconds(5), ct).ConfigureAwait(false))
+        if (!await CloseRepairWindow(ct).ConfigureAwait(false))
             throw new ToolException($"{vessel.Name}'s menu did not come back after repairing.");
-        return repaired;
+        return new(repaired, null);
+    }
+
+    /// <summary>Closes the repair window with its Close button (a SelectYesno the refusal left open first), back to the vessel's menu.</summary>
+    private static async Task<bool> CloseRepairWindow(CancellationToken ct)
+    {
+        if (await Game.Run(() => GameWindows.Ready("SelectYesno")).ConfigureAwait(false))
+        {
+            await Game.Run(() => Fire("SelectYesno", 1)).ConfigureAwait(false);
+            await Task.Delay(400, ct).ConfigureAwait(false);
+        }
+        if (await Game.Run(() => GameWindows.Ready("CompanyCraftSupply")).ConfigureAwait(false))
+            await Game.Run(() => Fire("CompanyCraftSupply", 5)).ConfigureAwait(false);
+        return await GameWindows.WaitFor(() => MenuHas(Repair), TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
     }
 
     private static async Task DeployPrevious(Vessel vessel, List<string> log, CancellationToken ct)
