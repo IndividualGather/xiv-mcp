@@ -61,6 +61,14 @@ public class SubmarineRouteTests
         Assert.Equal([2u], SubmarineRoutes.Resolve(["B"], Points, 40).Select(p => p.Id)); // only one sea has a B
     }
 
+    [Fact]
+    public void A_new_submersible_reads_letters_on_the_only_sea_where_they_are_unlocked()
+    {
+        // A free company that hasn't reached the second sea yet: its A is locked there, so A and B can only mean the first sea.
+        SubmarinePoint[] points = [.. Points.Where(p => p.Id != 32), new(32, 2, "The Ashen Trench", "A", 30, false)];
+        Assert.Equal([1u, 2u], SubmarineRoutes.Resolve(["A", "B"], points, 1).Select(p => p.Id));
+    }
+
     [Theory]
     [InlineData(new[] { "Nowhere" }, "No voyage point")]
     [InlineData(new[] { "D" }, "not been unlocked")]

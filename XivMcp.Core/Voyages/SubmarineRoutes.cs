@@ -19,7 +19,8 @@ public static class SubmarineRoutes
     /// <summary>
     /// The route for points given by name, letter or id, in the order given. Letters (A, B, …, which every sea uses again) are read
     /// on the sea of the points named otherwise, else on <paramref name="vesselSea"/> (the sea of the submersible's last voyage);
-    /// a letter that several seas have is refused when neither tells the sea. Throws <see cref="FormatException"/> for a route the
+    /// a submersible without a voyage yet reads them on the only sea where they are all unlocked; a letter that several seas have
+    /// is refused when none of these tells the sea. Throws <see cref="FormatException"/> for a route the
     /// game would not take.
     /// </summary>
     public static IReadOnlyList<SubmarinePoint> Resolve(IReadOnlyList<string> wanted, IReadOnlyList<SubmarinePoint> all, int vesselRank, uint? vesselSea = null)
@@ -34,6 +35,9 @@ public static class SubmarineRoutes
         if (sea is null)
         {
             var letterSeas = wanted.SelectMany(w => all.Where(p => p.Code.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase)).Select(p => p.Map)).Distinct().ToList();
+            // A submersible without a voyage yet: the letters can only mean a sea where the free company has unlocked them all.
+            var unlockedSeas = letterSeas.Where(s => wanted.All(w => all.Any(p => p.Map == s && p.Unlocked && p.Code.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase)))).ToList();
+            if (letterSeas.Count > 1 && unlockedSeas.Count == 1) letterSeas = unlockedSeas;
             if (letterSeas.Count > 1)
                 throw new FormatException("Those letters are on several seas: name the points (e.g. \"Crow's Drop\") or add one by name, so the sea is clear.");
             sea = letterSeas.FirstOrDefault();
