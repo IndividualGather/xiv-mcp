@@ -112,11 +112,11 @@ internal static partial class NavigationTools
             {
                 // Plugins that aren't installed are left out, so the assistant doesn't learn about (and suggest) them.
                 var plugins = new Dictionary<string, object?>();
-                if (VnavmeshLoaded) plugins["vnavmesh"] = new { meshReady = SafeBool(() => NavReady), moving = SafeBool(() => PathRunning) };
+                if (NavigatorLoaded) plugins[NavigatorName] = new { meshReady = SafeBool(() => NavReady), moving = SafeBool(() => PathRunning) };
                 if (LifestreamLoaded) plugins["Lifestream"] = new { busy = SafeBool(() => LifestreamBusy) };
                 return new
                 {
-                    walking = VnavmeshLoaded ? "automatic" : "the player walks to the map flag",
+                    walking = NavigatorLoaded ? "automatic" : "the player walks to the map flag",
                     travel = LifestreamLoaded ? "automatic" : "the player teleports or enters the place",
                     plugins,
                     navigation = running is null ? "idle" : phase,
@@ -324,7 +324,7 @@ internal static partial class NavigationTools
         }).ConfigureAwait(false);
         if (target is not { } t) return null;
 
-        if (t.Distance > ArriveRange + 0.5f && !VnavmeshLoaded)
+        if (t.Distance > ArriveRange + 0.5f && !NavigatorLoaded)
         {
             // No pathfinding: flag it and wait until the player is next to it.
             var territory = await Game.Run(() => Svc.ClientState.TerritoryType).ConfigureAwait(false);
@@ -337,12 +337,12 @@ internal static partial class NavigationTools
             var waited = DateTime.UtcNow;
             while (!await Game.Run(() => NavReady).ConfigureAwait(false))
             {
-                if (DateTime.UtcNow - waited > TimeSpan.FromSeconds(90)) throw new ToolException("vnavmesh did not finish building the navmesh for this zone.");
+                if (DateTime.UtcNow - waited > TimeSpan.FromSeconds(90)) throw new ToolException($"{NavigatorName} did not finish building the navmesh for this zone.");
                 await Task.Delay(500, ct).ConfigureAwait(false);
             }
             // NPCs often stand behind a counter: walk to the nearest reachable point next to them, not into the counter.
             var goal = await Game.Run(() =>
-                Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", t.Position, TalkRange - 1, 5f) ?? t.Position).ConfigureAwait(false);
+                Navigation.NearestReachable(t.Position, TalkRange - 1, 5f) ?? t.Position).ConfigureAwait(false);
             // Right after a teleport vnavmesh can still hold the old zone's mesh (or start loading the new one a moment later):
             // the path then never starts. Wait until it runs, else wait for the mesh again and ask once more.
             var started = false;
@@ -350,24 +350,24 @@ internal static partial class NavigationTools
             {
                 if (attempt > 0)
                 {
-                    steps.Add("vnavmesh did not start the path; waiting for the navmesh and trying again.");
+                    steps.Add($"{NavigatorName} did not start the path; waiting for the navmesh and trying again.");
                     var again = DateTime.UtcNow;
                     await Task.Delay(1500, ct).ConfigureAwait(false);
                     while (!await Game.Run(() => NavReady).ConfigureAwait(false))
                     {
-                        if (DateTime.UtcNow - again > TimeSpan.FromSeconds(90)) throw new ToolException("vnavmesh did not finish building the navmesh for this zone.");
+                        if (DateTime.UtcNow - again > TimeSpan.FromSeconds(90)) throw new ToolException($"{NavigatorName} did not finish building the navmesh for this zone.");
                         await Task.Delay(500, ct).ConfigureAwait(false);
                     }
                     goal = await Game.Run(() =>
-                        Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", t.Position, TalkRange - 1, 5f) ?? t.Position).ConfigureAwait(false);
+                        Navigation.NearestReachable(t.Position, TalkRange - 1, 5f) ?? t.Position).ConfigureAwait(false);
                 }
                 if (!await StartPath(goal, ArriveRange, steps, ct).ConfigureAwait(false)) continue;
                 var until = DateTime.UtcNow.AddSeconds(5);
                 while (!(started = await Game.Run(() => PathRunning).ConfigureAwait(false)) && DateTime.UtcNow < until)
                     await Task.Delay(200, ct).ConfigureAwait(false);
             }
-            if (!started) throw new ToolException($"vnavmesh could not start a path to {t.Name}.");
-            steps.Add($"vnavmesh: walking to {t.Name} ({t.Distance:0.#} yalms).");
+            if (!started) throw new ToolException($"{NavigatorName} could not start a path to {t.Name}.");
+            steps.Add($"{NavigatorName}: walking to {t.Name} ({t.Distance:0.#} yalms).");
             phase = $"walking to {t.Name}";
             // Out of talk range, a low obstacle (a counter, a step) is jumped first, as a player would; in range, stopping is enough.
             var unstick = new Maps.WalkUnstick(Maps.WalkUnstick.DefaultWindow, maxJumps: 2);
@@ -388,7 +388,7 @@ internal static partial class NavigationTools
                 else if (look != Maps.WalkStep.Walking)
                 {
                     await Game.Run(() => { StopMoving(); return true; }).ConfigureAwait(false);
-                    steps.Add($"vnavmesh: stopped, no longer getting closer ({distance:0.#} yalms away).");
+                    steps.Add($"{NavigatorName}: stopped, no longer getting closer ({distance:0.#} yalms away).");
                     break;
                 }
                 await Task.Delay(250, ct).ConfigureAwait(false);

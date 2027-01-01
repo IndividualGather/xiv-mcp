@@ -52,7 +52,7 @@ internal static partial class NavigationTools
         if (!await Game.Run(Here).ConfigureAwait(false))
         {
             await TravelNear(new NpcSpot(0, place.Name, place.Territory, place.Map, place.Centre, false), steps, ct).ConfigureAwait(false);
-            if (!VnavmeshLoaded)
+            if (!NavigatorLoaded)
                 await GuideWalk(place.Territory, place.Centre, place.Name, place.Radius, Here, steps, ct).ConfigureAwait(false);
             else
             {
@@ -63,13 +63,13 @@ internal static partial class NavigationTools
                 var target = await Game.Run(() =>
                 {
                     foreach (var (radius, height) in new[] { (place.Radius, 60f), (place.Radius * 2, 300f), (place.Radius * 4, 600f) })
-                        if (Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", place.Centre with { Y = PlayerHeight() }, radius, height) is { } ground)
+                        if (Navigation.NearestReachable(place.Centre with { Y = PlayerHeight() }, radius, height) is { } ground)
                             return ground;
                     return place.Centre;
                 }).ConfigureAwait(false);
                 if (!await StartPath(target, 2f, steps, ct).ConfigureAwait(false))
-                    throw new ToolException($"vnavmesh could not find a path to {place.Name}.");
-                steps.Add($"vnavmesh: walking to {place.Name}.");
+                    throw new ToolException($"{NavigatorName} could not find a path to {place.Name}.");
+                steps.Add($"{NavigatorName}: walking to {place.Name}.");
                 phase = $"walking to {place.Name}";
                 await Task.Delay(500, ct).ConfigureAwait(false);
                 while (await Game.Run(() => PathRunning).ConfigureAwait(false))
@@ -83,7 +83,7 @@ internal static partial class NavigationTools
         }
 
         // Near the spot but not at the water: find the shore and walk to it, facing the water.
-        if (VnavmeshLoaded && !await Game.Run(Here).ConfigureAwait(false) && await Game.Run(() => Svc.Objects.LocalPlayer?.ClassJob.RowId == FisherJob).ConfigureAwait(false))
+        if (NavigatorLoaded && !await Game.Run(Here).ConfigureAwait(false) && await Game.Run(() => Svc.Objects.LocalPlayer?.ClassJob.RowId == FisherJob).ConfigureAwait(false))
             await WalkToShore(place, steps, ct).ConfigureAwait(false);
 
         return await Game.Run(() => new
@@ -116,7 +116,7 @@ internal static partial class NavigationTools
                     var list = new List<Vector3>();
                     foreach (var radius in new[] { 5.0, 10.0, 15.0 })
                         foreach (var (x, z) in XivMcp.Fishing.ShoreFinder.Sweep(here.X, here.Z, radius, 8))
-                            if (Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", new Vector3((float)x, here.Y, (float)z), 4f, 40f) is { } p &&
+                            if (Navigation.NearestReachable(new Vector3((float)x, here.Y, (float)z), 4f, 40f) is { } p &&
                                 Vector2.Distance(new(p.X, p.Z), new(here.X, here.Z)) > 3 &&
                                 list.All(q => Vector3.Distance(q, p) > 3))
                                 list.Add(p);
@@ -161,12 +161,12 @@ internal static partial class NavigationTools
         {
             var height = PlayerHeight();
             var list = new List<Vector3>();
-            if (Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", place.Centre with { Y = height }, ShoreSearch * 4, 300f) is not { } nearest)
+            if (Navigation.NearestReachable(place.Centre with { Y = height }, ShoreSearch * 4, 300f) is not { } nearest)
                 return list;
             list.Add(nearest);
             var ring = Vector2.Distance(new(nearest.X, nearest.Z), new(place.Centre.X, place.Centre.Z));
             foreach (var (x, z) in XivMcp.Fishing.ShoreFinder.Sweep(place.Centre.X, place.Centre.Z, ring, 12))
-                if (Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", new Vector3((float)x, nearest.Y, (float)z), 8f, 30f) is { } point)
+                if (Navigation.NearestReachable(new Vector3((float)x, nearest.Y, (float)z), 8f, 30f) is { } point)
                     list.Add(point);
             return list;
         }).ConfigureAwait(false);
@@ -190,7 +190,7 @@ internal static partial class NavigationTools
             await Task.Delay(400, ct).ConfigureAwait(false);
             if (await FaceAndCheck(place, ct).ConfigureAwait(false))
             {
-                steps.Add($"vnavmesh: walked to the edge at {place.Name}, facing the spot.");
+                steps.Add($"{NavigatorName}: walked to the edge at {place.Name}, facing the spot.");
                 return true;
             }
         }
@@ -246,7 +246,7 @@ internal static partial class NavigationTools
         {
             var p = Svc.Objects.LocalPlayer!.Position;
             bool Walkable(double x, double z) =>
-                Ipc<Vector3, float, bool, bool>("vnavmesh.Query.Mesh.IsPointOnMesh", new Vector3((float)x, p.Y, (float)z), 15f, false);
+                Navigation.IsWalkable(new Vector3((float)x, p.Y, (float)z), 15f);
             return XivMcp.Fishing.ShoreFinder.Candidates(place.Centre.X, place.Centre.Z, ShoreSearch, Walkable, p.X, p.Z);
         }).ConfigureAwait(false);
         foreach (var shore in candidates.Take(6))
@@ -269,7 +269,7 @@ internal static partial class NavigationTools
             await Task.Delay(400, ct).ConfigureAwait(false);
             if (await FaceAndCheck(place, ct).ConfigureAwait(false))
             {
-                steps.Add($"vnavmesh: walked to the water's edge at {place.Name}.");
+                steps.Add($"{NavigatorName}: walked to the water's edge at {place.Name}.");
                 return;
             }
         }
@@ -281,7 +281,7 @@ internal static partial class NavigationTools
             phase = $"looking for the water at {place.Name}";
             var height = await Game.Run(PlayerHeight).ConfigureAwait(false);
             var target = await Game.Run(() =>
-                Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", new Vector3((float)x, height, (float)z), 8f, 60f)
+                Navigation.NearestReachable(new Vector3((float)x, height, (float)z), 8f, 60f)
                 ?? new Vector3((float)x, height, (float)z)).ConfigureAwait(false);
             if (!await Game.Run(() => MoveCloseTo(target, 0.5f)).ConfigureAwait(false)) continue;
             await Task.Delay(300, ct).ConfigureAwait(false);
@@ -296,7 +296,7 @@ internal static partial class NavigationTools
             await Task.Delay(400, ct).ConfigureAwait(false);
             if (cast || await FaceAndCheck(place, ct).ConfigureAwait(false))
             {
-                steps.Add($"vnavmesh: walked out to the water at {place.Name}.");
+                steps.Add($"{NavigatorName}: walked out to the water at {place.Name}.");
                 return;
             }
         }

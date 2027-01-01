@@ -263,7 +263,7 @@ internal sealed partial class ConfigWindow : Window
     /// <summary>How XIV MCP works with the other plugins installed. Plugins that aren't installed aren't mentioned.</summary>
     private void DrawCompatibility()
     {
-        if (compat is not { } c || !(c.AutoRetainer || c.YesAlready || c.TextAdvance || c.Fcch || c.WaymarkPresetPlugin || c.Vnavmesh || c.Lifestream || c.Artisan || c.GatherBuddy || c.ItemVendorLocation))
+        if (compat is not { } c || !(c.AutoRetainer || c.YesAlready || c.TextAdvance || c.Fcch || c.WaymarkPresetPlugin || c.Vnavmesh || c.MappingTheRealm || c.Lifestream || c.Artisan || c.GatherBuddy || c.ItemVendorLocation))
         {
             ImGui.TextColored(Muted, "None of the plugins XIV MCP works with are installed.");
             return;
@@ -285,8 +285,12 @@ internal sealed partial class ConfigWindow : Window
             CompatRow("FCCH", c.FcchBusy == true ? "busy, XIV MCP waits with item moves" : "used for free company chest transfers; item moves wait while it works");
         if (c.WaymarkPresetPlugin)
             CompatRow("WaymarkPresetPlugin", "its preset library is available, library presets are placed through it");
+        if (c.MappingTheRealm)
+            CompatRow("MappingTheRealm", "used by Navigation to walk and fly to objects");
         if (c.Vnavmesh)
-            CompatRow("vnavmesh", "used by Navigation to walk to objects");
+            CompatRow("vnavmesh", c.MappingTheRealm
+                ? "loaded next to MappingTheRealm, which then can't stand in for it: turn vnavmesh off"
+                : "used by Navigation to walk to objects");
         if (c.Lifestream)
             CompatRow("Lifestream", "used by Navigation for teleports, houses, inns and the workshop (its property priority is respected)");
         if (c.Artisan)
@@ -357,7 +361,7 @@ internal sealed partial class ConfigWindow : Window
             config.Save();
         }
         Tooltip("When a task needs a plugin you have installed but turned off (custom deliveries need Satisfier, retainers AutoRetainer, " +
-                "quests Questionable, walking vnavmesh), XIV MCP turns it on for the task and off again a minute after the task is done. " +
+                "quests Questionable, walking MappingTheRealm or vnavmesh), XIV MCP turns it on for the task and off again a minute after the task is done. " +
                 "Your plugin collections are not changed. Chat says which plugin it turned on and off.");
 
         var toggle = config.TogglePluginsWithoutAsking;

@@ -553,7 +553,7 @@ internal static class ShopTools
                         await Game.Run(() => InteractionTools.Interact(npc.Address, lineOfSight: false)).ConfigureAwait(false);
                         steps.Add($"No answer; talking to {offer.Npc} again without the line-of-sight check.");
                     }
-                    else if (await Game.Run(() => Navigation.VnavmeshLoaded).ConfigureAwait(false))
+                    else if (await Game.Run(() => Navigation.NavigatorLoaded).ConfigureAwait(false))
                     {
                         await Game.Run(() => Navigation.MoveCloseTo(npc.Position, 1.2f)).ConfigureAwait(false);
                         var walkUntil = DateTime.UtcNow.AddSeconds(8);

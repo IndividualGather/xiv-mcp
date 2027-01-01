@@ -46,7 +46,7 @@ public static class IntegrationCatalog
         new("Artisan", Need.Improves, "Crafts the crafting requests.", "Crafting requests can't be delivered; gathering and fishing ones can."),
         new("Questionable", Need.Improves, "Gathers the gathering requests.", "Gathering requests can't be delivered; crafting and fishing ones can."),
         new("AutoHook", Need.Improves, "Fishes the fishing requests.", "Satisfier takes you to the fishing spot and you fish yourself."),
-        new("vnavmesh", Need.Improves, "Walks Satisfier to vendors, clients and gathering spots.", "Satisfier can't move you, and stops."),
+        new("vnavmesh", Need.Improves, "Walks Satisfier to vendors, clients and gathering spots.", "Satisfier can't move you, and stops.", Or: ["MappingTheRealm"]),
     ];
 
     private static ToolRequirement OceanData =>
@@ -60,7 +60,7 @@ public static class IntegrationCatalog
 
     private static ToolRequirement[] Travel =>
     [
-        new("vnavmesh", Need.Improves, "Walks there for you.", "XIV MCP puts a flag on your map and waits while you walk there."),
+        new("MappingTheRealm", Need.Improves, "Walks there for you.", "XIV MCP puts a flag on your map and waits while you walk there.", Or: ["vnavmesh"]),
         new("Lifestream", Need.Improves, "Teleports you to the right zone.", "XIV MCP tells you which aetheryte to teleport to, and waits until you are there."),
     ];
 
@@ -214,7 +214,7 @@ public static class IntegrationCatalog
 
     private static ToolRequirement[] QuestTravel =>
     [
-        new("vnavmesh", Need.Improves, "Questionable walks with it.", "Questionable can't move you, and stops."),
+        new("vnavmesh", Need.Improves, "Questionable walks with it.", "Questionable can't move you, and stops.", Or: ["MappingTheRealm"]),
         new("Lifestream", Need.Improves, "Questionable travels between zones and cities with it.", "Questionable stops where it has to travel."),
     ];
 

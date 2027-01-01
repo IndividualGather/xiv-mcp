@@ -18,6 +18,7 @@ public static class PluginCatalog
 
     public static IReadOnlyList<KnownPlugin> All { get; } =
     [
+        new("MappingTheRealm", "MappingTheRealm", "https://love.puni.sh/ment.json"),
         new("vnavmesh", "vnavmesh", "https://puni.sh/api/repository/veyn"),
         new("Lifestream", "Lifestream", "https://raw.githubusercontent.com/NightmareXIV/MyDalamudPlugins/main/pluginmaster.json"),
         new("AutoDuty", "AutoDuty", "https://puni.sh/api/repository/erdelf"),

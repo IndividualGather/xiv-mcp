@@ -67,7 +67,7 @@ internal static partial class NavigationTools
     private static async Task Jump(ShardJump jump, NpcSpot spot, List<string> steps, ICollection<uint>? unreachable, CancellationToken ct)
     {
         // Without either plugin one request covers the walk to the shard and the jump; otherwise the player gets to the shard first.
-        var walkFirst = LifestreamLoaded || VnavmeshLoaded;
+        var walkFirst = LifestreamLoaded || NavigatorLoaded;
         if (walkFirst && !await ReachShard(jump.Board, spot.Territory, steps, ct).ConfigureAwait(false))
         {
             unreachable?.Add(jump.Board.Id);
@@ -142,14 +142,14 @@ internal static partial class NavigationTools
         bool InReach() => Away() <= ShardRoute.UseRange - 1;
         if (await Game.Run(Away).ConfigureAwait(false) <= ShardRoute.UseRange) return true;
         var label = $"the aethernet shard at {shard.Name}";
-        if (!VnavmeshLoaded)
+        if (!NavigatorLoaded)
             await GuideWalk(territory, shard.Position, label, ShardRoute.UseRange - 1, InReach, steps, ct).ConfigureAwait(false);
         else
         {
             await WaitForMesh(ct).ConfigureAwait(false);
             // The shard is solid: aim for the walkable ground next to it. The layout gives its height, so no guessing which level.
             var goal = await Game.Run(() =>
-                Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", shard.Position, 3f, 5f) ?? shard.Position).ConfigureAwait(false);
+                Navigation.NearestReachable(shard.Position, 3f, 5f) ?? shard.Position).ConfigureAwait(false);
             try
             {
                 await WalkTowardsExact(goal, label, InReach, steps, ct).ConfigureAwait(false);
@@ -246,7 +246,7 @@ internal static partial class NavigationTools
             // Lifestream walks up to the aetheryte from close by, not from across the city.
             // The city's aethernet shards are aetherytes too: only the one that leads there counts.
             bool Near() => Svc.Objects.Any(o => o.ObjectKind == ObjectKind.Aetheryte && o.BaseId == aetheryteId && Game.DistanceToPlayer(o.Position) < 8);
-            if (VnavmeshLoaded) await WalkTowards(at, name, Near, steps, ct).ConfigureAwait(false);
+            if (NavigatorLoaded) await WalkTowards(at, name, Near, steps, ct).ConfigureAwait(false);
             else await GuideWalk(territory, at, name, 8f, Near, steps, ct).ConfigureAwait(false);
         }
 

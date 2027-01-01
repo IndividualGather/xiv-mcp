@@ -308,7 +308,7 @@ internal static class TradeTools
     private static async Task Approach(Partner partner, CancellationToken ct)
     {
         if (await Game.Run(() => InRange(partner)).ConfigureAwait(false)) return;
-        if (!await Game.Run(() => Navigation.VnavmeshLoaded).ConfigureAwait(false))
+        if (!await Game.Run(() => Navigation.NavigatorLoaded).ConfigureAwait(false))
             throw new ToolException($"{partner.Name} is too far away to trade. Walk up to them first.");
         await Game.Run(() => PositionOf(partner) is { } p ? Navigation.MoveCloseTo(p, TradeRange - 1.5f)
                                                           : throw new ToolException($"{partner.Name} is no longer nearby.")).ConfigureAwait(false);

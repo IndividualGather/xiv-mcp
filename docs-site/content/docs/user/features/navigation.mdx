@@ -46,11 +46,11 @@ Moving works without any other plugin. When a part of the way is something XIV M
   W -- no --> WP["XIV MCP flags the spot<br/>on your map, and waits"]`}
 />
 
-The walking plugin is **vnavmesh**, the travel plugin **Lifestream**. Where to get them is on [Plugins XIV MCP uses](/docs/user/plugins#where-to-get-them).
+The walking plugin is **MappingTheRealm**, or **vnavmesh** when MappingTheRealm is not loaded. The travel plugin is **Lifestream**. Run only one of the two walking plugins: MappingTheRealm stands in for vnavmesh for other plugins only while vnavmesh is off. Where to get them is on [Plugins XIV MCP uses](/docs/user/plugins#where-to-get-them).
 
 | Part of the way | With a plugin | Without one |
 |---|---|---|
-| Walking in the zone (vnavmesh) | Walks you there | Puts the flag on your map and asks you to walk to it |
+| Walking in the zone (MappingTheRealm or vnavmesh) | Walks you there | Puts the flag on your map and asks you to walk to it |
 | Teleporting to another zone (Lifestream) | Teleports you | Names the aetheryte (and the aethernet shard), opens the map at it, and asks you to teleport |
 | The aethernet of the Firmament and the Cosmic Exploration zones (Lifestream; Cosmic Exploration not tried in game yet) | Takes the aethernet once you are at the shard | Asks you to use the shard (without a walking plugin, it puts the flag on the shard first) |
 | Inn room, house, apartment, workshop (Lifestream) | Takes you inside | Asks you to go in |
@@ -64,7 +64,7 @@ XIV MCP knows where most aetherytes and aethernet shards stand from the zone's o
 
 Many NPC names stand in several places: a quest puts copies of an NPC where its story happens, and those only show while the quest asks for them. For an NPC by name, XIV MCP goes to the one that stands there for good (it does more than quests: talks, sells, plays Triple Triad), and of those to the one nearest you (in your zone, then in your area, such as Ishgard). When two NPCs of the same name both stand there for good (there is a House Fortemps guard in the Pillars and one in Coerthas), give `zone` with part of the zone's or area's name ("Pillars") to pick one.
 
-Right after a teleport, vnavmesh can take a moment to load the new zone's navmesh, and a walk asked for too early never starts. XIV MCP then waits for the navmesh and asks again, up to three times.
+Right after a teleport, the walking plugin can take a moment to load the new zone's navmesh, and a walk asked for too early never starts. XIV MCP then waits for the navmesh and asks again, up to three times.
 
 ### Zones with their own aethernet
 

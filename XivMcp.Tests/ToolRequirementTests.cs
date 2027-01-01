@@ -56,7 +56,7 @@ public class ToolRequirementTests
     public void Navigation_needs_walking_and_travel()
     {
         var needs = ToolRequirements.For("navigate_to").Select(r => r.PluginId).ToList();
-        Assert.Contains("vnavmesh", needs);
+        Assert.Contains("MappingTheRealm", needs);
         Assert.Contains("Lifestream", needs);
     }
 

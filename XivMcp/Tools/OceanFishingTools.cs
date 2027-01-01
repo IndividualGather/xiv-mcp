@@ -577,7 +577,7 @@ internal static class OceanFishingTools
             int voyagePoints;
             Dictionary<uint, (int Count, int Points)> caught;
             // XIV MCP takes the railing spot itself when it can walk on the boat; otherwise AutoHook walks there.
-            var walkOurselves = Navigation.VnavmeshLoaded;
+            var walkOurselves = Navigation.NavigatorLoaded;
             var autoHook = await Game.Run(() => AutoHookOcean.Enable(goal, walkToRailing: !walkOurselves)).ConfigureAwait(false);
             var overlay = await Game.Run(() => DistantSeasBridge.Loaded ? DistantSeasBridge.ShowOverlay() : null).ConfigureAwait(false);
             try
@@ -674,7 +674,7 @@ internal static class OceanFishingTools
                       TimeSpan.FromMinutes(16), ct).ConfigureAwait(false);
         await Task.Delay(2000, ct).ConfigureAwait(false);
         if (await Game.Run(() => Fishing).ConfigureAwait(false)) return true; // AutoHook got there first
-        if (!Navigation.VnavmeshLoaded || !await WaitFor(() => Navigation.NavReady, TimeSpan.FromSeconds(20), ct).ConfigureAwait(false))
+        if (!Navigation.NavigatorLoaded || !await WaitFor(() => Navigation.NavReady, TimeSpan.FromSeconds(20), ct).ConfigureAwait(false))
         {
             steps.Add("No path on the boat: AutoHook walks to the railing.");
             await StartFishing(steps, ct).ConfigureAwait(false);

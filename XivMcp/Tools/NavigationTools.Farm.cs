@@ -31,7 +31,7 @@ internal static partial class NavigationTools
                       "the nearest living one, walks into range and lets RotationSolver fight (its auto mode), and waits at the spawn area for " +
                       "respawns; below 70% HP out of combat it rests before pulling the next. Stops when enough are in the bags, on death, at the timeout, or after 'stall_minutes' " +
                       "without a kill or a drop. RotationSolver is switched off again at the end. Meant as a job step. Requires RotationSolver, " +
-                      "vnavmesh, 'Game & navigation' and 'Online lookups'.",
+                      "MappingTheRealm or vnavmesh, 'Game & navigation' and 'Online lookups'.",
         InputSchema = """
             {
               "type": "object",
@@ -53,7 +53,7 @@ internal static partial class NavigationTools
                 throw new ToolException("Farming is disabled. Enable \"Game & navigation\" in the XIV MCP settings window (/xivmcp) in game.");
             ItemSourceTools.RequireOnline(config);
             if (!PluginCompat.IsLoaded(RotationSolver)) throw new ToolException("RotationSolver isn't installed or loaded; it does the fighting.");
-            if (!VnavmeshLoaded) throw new ToolException("vnavmesh isn't installed or loaded; it does the walking.");
+            if (!NavigatorLoaded) throw new ToolException("Neither MappingTheRealm nor vnavmesh is loaded; one of them does the walking.");
             var wanted = args.Int("quantity", 1, 1, 9999);
             var timeout = TimeSpan.FromMinutes(args.Int("timeout_minutes", 120, 1, 600));
             var stall = TimeSpan.FromMinutes(args.Int("stall_minutes", 10, 1, 120));
@@ -90,7 +90,7 @@ internal static partial class NavigationTools
             await WaitForMesh(ct).ConfigureAwait(false);
             // Map positions have no height: walk to the nearest reachable ground there.
             var spawn = await Game.Run(() => GroundNear(target.Spot.Position)).ConfigureAwait(false)
-                        ?? throw new ToolException($"vnavmesh finds no ground to walk to where {target.Name} lives.");
+                        ?? throw new ToolException($"{NavigatorName} finds no ground to walk to where {target.Name} lives.");
             phase = $"farming {target.Name}";
 
             var started = DateTime.UtcNow;
@@ -305,7 +305,7 @@ internal static partial class NavigationTools
     private static Vector3? GroundNear(Vector3 position)
     {
         foreach (var (radius, height) in new[] { (10f, 60f), (30f, 300f), (60f, 600f) })
-            if (Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", position with { Y = PlayerHeight() }, radius, height) is { } p)
+            if (Navigation.NearestReachable(position with { Y = PlayerHeight() }, radius, height) is { } p)
                 return p;
         return null;
     }

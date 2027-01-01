@@ -615,7 +615,7 @@ internal static class CustomDeliveryTools
     /// </summary>
     private static (bool Walking, Vector3? At, float? Left) WalkLook(Vector3? target)
     {
-        if (Svc.Objects.LocalPlayer is not { } p || !Navigation.VnavmeshLoaded) return (false, null, null);
+        if (Svc.Objects.LocalPlayer is not { } p || !Navigation.NavigatorLoaded) return (false, null, null);
         try
         {
             if (!Navigation.PathWalking) return (false, p.Position, null);

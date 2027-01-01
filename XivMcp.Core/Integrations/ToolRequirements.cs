@@ -42,7 +42,7 @@ public static class ToolRequirements
     {
         ["navigate_to"] =
         [
-            new("vnavmesh", I, Walk, WalkWithout),
+            new("MappingTheRealm", I, Walk, WalkWithout, Or: ["vnavmesh"]),
             new("Lifestream", I, "Teleports you, takes the aethernet, and enters your house, apartment, inn room or workshop.",
                 "XIV MCP tells you where to teleport, which aethernet shard to take or which place to enter, and waits until you are there."),
         ],
@@ -50,14 +50,14 @@ public static class ToolRequirements
         [
             new("ItemVendorLocation", I, "Finds the vendors that sell the item, their prices and where they stand.",
                 "XIV MCP asks you to open a vendor's shop yourself, then buys from it."),
-            new("vnavmesh", I, Walk, WalkWithout),
+            new("MappingTheRealm", I, Walk, WalkWithout, Or: ["vnavmesh"]),
             new("Lifestream", I, Teleport, TeleportWithout),
         ],
         ["turn_in_collectables"] =
         [
             new("ItemVendorLocation", I, "Finds where a Collectable Appraiser stands.",
                 "XIV MCP asks you to go to an appraiser, and waits until you are next to one."),
-            new("vnavmesh", I, Walk, WalkWithout),
+            new("MappingTheRealm", I, Walk, WalkWithout, Or: ["vnavmesh"]),
             new("Lifestream", I, Teleport, TeleportWithout),
         ],
         ["visit_world"] =

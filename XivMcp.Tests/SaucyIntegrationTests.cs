@@ -80,7 +80,7 @@ public class SaucyIntegrationTests
     {
         var needs = ToolRequirements.For("play_triple_triad");
         Assert.Contains(needs, r => r.PluginId == "Saucy" && r.Need == Need.Needed && r.Alternatives.Count == 0);
-        Assert.Contains(needs, r => r.PluginId == "vnavmesh" && r.Need == Need.Improves && r.Without is not null);
+        Assert.Contains(needs, r => r.PluginId == "MappingTheRealm" && r.Need == Need.Improves && r.Without is not null);
         Assert.Contains(needs, r => r.PluginId == "Lifestream" && r.Need == Need.Improves && r.Without is not null);
     }
 

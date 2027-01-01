@@ -58,7 +58,7 @@ internal static partial class NavigationTools
             return await GoToNpcOnce(spot, steps, retry: false, tried, unreachable, ct).ConfigureAwait(false);
         }
         catch (ToolException ex) when (ex.Message.Contains("runs into an obstacle", StringComparison.Ordinal) ||
-                                       ex.Message.StartsWith("vnavmesh could not find a path", StringComparison.Ordinal))
+                                       ex.Message.Contains(" could not find a path", StringComparison.Ordinal))
         {
             steps.Add($"{ex.Message} Travelling there by another aetheryte or shard.");
             return await GoToNpcOnce(spot, steps, retry: true, tried, unreachable, ct).ConfigureAwait(false);
@@ -76,7 +76,7 @@ internal static partial class NavigationTools
         if (await WalkTo(spot.Name, o => o.BaseId == spot.NpcId, steps, ct).ConfigureAwait(false) is { } arrived) return arrived;
 
         // Not in sight yet: walk towards where it stands, then look again.
-        if (!VnavmeshLoaded)
+        if (!NavigatorLoaded)
         {
             await GuideWalk(spot.Territory, spot.Position, spot.Name, ArriveRange + 2,
                 () => Svc.Objects.Any(o => o.BaseId == spot.NpcId && Game.DistanceToPlayer(o.Position) <= ArriveRange + 1), steps, ct).ConfigureAwait(false);
@@ -228,7 +228,7 @@ internal static partial class NavigationTools
         var waited = DateTime.UtcNow;
         while (!await Game.Run(() => NavReady).ConfigureAwait(false))
         {
-            if (DateTime.UtcNow - waited > TimeSpan.FromSeconds(90)) throw new ToolException("vnavmesh did not finish building the navmesh for this zone.");
+            if (DateTime.UtcNow - waited > TimeSpan.FromSeconds(90)) throw new ToolException($"{NavigatorName} did not finish building the navmesh for this zone.");
             await Task.Delay(500, ct).ConfigureAwait(false);
         }
     }
@@ -376,14 +376,14 @@ internal static partial class NavigationTools
     internal static async Task WalkTowards(Vector3 position, string label, Func<bool> seen, List<string> steps, CancellationToken ct)
     {
         var territory = await Game.Run(() => Svc.ClientState.TerritoryType).ConfigureAwait(false);
-        if (!VnavmeshLoaded)
+        if (!NavigatorLoaded)
         {
             await GuideWalk(territory, position, label, 10f, seen, steps, ct).ConfigureAwait(false);
             return;
         }
         await WaitForMesh(ct).ConfigureAwait(false);
         var target = await Game.Run(() =>
-            Ipc<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable", position with { Y = PlayerHeight() }, 10f, 60f)
+            Navigation.NearestReachable(position with { Y = PlayerHeight() }, 10f, 60f)
             ?? position).ConfigureAwait(false);
         await WalkTowardsExact(target, label, seen, steps, ct).ConfigureAwait(false);
     }
@@ -396,8 +396,8 @@ internal static partial class NavigationTools
     {
         await WaitForMesh(ct).ConfigureAwait(false);
         if (!await StartPath(target, 3f, steps, ct).ConfigureAwait(false))
-            throw new ToolException($"vnavmesh could not find a path to {label}.");
-        steps.Add($"vnavmesh: walking towards {label}.");
+            throw new ToolException($"{NavigatorName} could not find a path to {label}.");
+        steps.Add($"{NavigatorName}: walking towards {label}.");
         phase = $"walking to {label}";
         await Task.Delay(500, ct).ConfigureAwait(false);
         var approach = new Maps.Approach(TimeSpan.FromSeconds(4));
